@@ -13,6 +13,19 @@ import { applySchedule, runAllWatchers, startScheduler } from './scheduler.js';
 
 const app = Fastify({ logger: true });
 
+// The dashboard calls this API from another host. CORS_ORIGIN is "*" or a comma-separated list.
+app.addHook('onRequest', async (req, reply) => {
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string' || !origin) return;
+  const allowed = (process.env.CORS_ORIGIN ?? '*').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!allowed.includes('*') && !allowed.includes(origin)) return;
+  reply.header('Access-Control-Allow-Origin', origin);
+  reply.header('Vary', 'Origin');
+  reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  if (req.method === 'OPTIONS') return reply.code(204).send();
+});
+
 // Refuse to expose an unprotected dashboard (it can change the token and run checks).
 const loopback = ['127.0.0.1', 'localhost', '::1'].includes(config.host);
 if (!loopback && !config.dashboardPassword) {
@@ -20,7 +33,7 @@ if (!loopback && !config.dashboardPassword) {
 }
 if (config.dashboardPassword) {
   app.addHook('onRequest', async (req, reply) => {
-    if (req.url === '/health') return;
+    if (req.url === '/health' || req.method === 'OPTIONS') return;
     const h = req.headers.authorization ?? '';
     const given = Buffer.from(h.startsWith('Basic ') ? h.slice(6) : '', 'base64').toString().split(':').slice(1).join(':');
     const a = Buffer.from(given), b = Buffer.from(config.dashboardPassword);
@@ -234,5 +247,10 @@ app.get('/api/failures', async () => ({
 
 app.get('/health', async () => ({ ok: true }));
 
-startScheduler();
-await app.listen({ port: config.port, host: config.host });
+// Vercel invokes the exported app. listen() never returns there, so requests hang.
+export default app;
+
+if (!process.env.VERCEL) {
+  startScheduler();
+  await app.listen({ port: config.port, host: config.host });
+}
