@@ -1,7 +1,10 @@
 import 'dotenv/config';
 import path from 'node:path';
 
-const dataDir = path.resolve(process.env.DATA_DIR ?? './data');
+// Vercel’s filesystem is read-only except /tmp. SQLite and snapshots go there.
+const dataDir = path.resolve(
+  process.env.DATA_DIR ?? (process.env.VERCEL ? '/tmp/data' : './data'),
+);
 
 export const config = {
   figmaToken: process.env.FIGMA_TOKEN ?? '',

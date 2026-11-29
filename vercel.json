@@ -1,9 +1,7 @@
 {
-  "installCommand": "echo 'static site, skip npm install'",
-  "buildCommand": "echo 'using public/'",
-  "outputDirectory": "public",
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://figmaWatcher/api/:path*" },
-    { "source": "/files/:path*", "destination": "https://figmaWatcher/files/:path*" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastify",
+  "installCommand": "npm install",
+  "buildCommand": null,
+  "outputDirectory": null
 }
